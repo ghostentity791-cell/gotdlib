@@ -54,7 +54,7 @@ jobs:
           ls -l out
           tar -czf "TDLib-tdjson-${{ matrix.platform }}-${{ matrix.arch }}-shared.tar.gz" -C out .
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: tdjson-${{ matrix.platform }}-${{ matrix.arch }}
           path: TDLib-tdjson-*.tar.gz
