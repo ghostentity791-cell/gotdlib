@@ -16,7 +16,7 @@ jobs:
       build: ${{ steps.v.outputs.build }}
       version: ${{ steps.v.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - id: v
         env:
@@ -65,7 +65,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       NEW: ${{ needs.check.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-go@v5
         with:
