@@ -447,3 +447,16 @@ belong in the generator.
 ## License
 
 [MIT](./LICENSE).
+
+## Maintenance automation
+
+| Workflow | When it runs | What it does |
+|----------|--------------|--------------|
+| **CI** | Every push to `main` and every pull request | Builds the module and runs the tests. |
+| **TDLib Watch** | Every Monday and on demand | Compares the TDLib version on `github.com/tdlib/td` with the one used here. When a newer version exists it builds the libraries for all platforms, publishes the release `tdlib-v<version>` and opens a pull request that moves the downloader and the documentation to the new version. |
+| **Build TDLib** | On demand, and called by TDLib Watch | Compiles `libtdjson` from the official TDLib sources for Linux and Alpine (x86_64 and aarch64) and publishes it as a release. |
+| **Dependabot** | Weekly | Opens pull requests for Go modules and GitHub Actions updates. |
+
+For **TDLib Watch** to open pull requests, enable **Settings → Actions → General → Workflow permissions → Allow GitHub Actions to create and approve pull requests**.
+
+After merging a TDLib update pull request, publish a new release tag (for example `v0.10.5`) so projects using the library can pick it up.

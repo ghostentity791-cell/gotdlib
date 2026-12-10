@@ -7,8 +7,16 @@ on:
         description: "Branch, tag or commit of github.com/tdlib/td to build"
         default: "master"
       release_tag:
-        description: "Release tag to publish to (the downloader expects tdlib-<TDLib version>)"
-        default: "tdlib-v1.8.71"
+        description: "Release tag to publish to (empty = tdlib-v<version set in scripts/tools/get_tdjson.go>)"
+        default: ""
+  workflow_call:
+    inputs:
+      tdlib_ref:
+        type: string
+        default: "master"
+      release_tag:
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -58,8 +66,18 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: ${{ inputs.release_tag }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
     steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        run: |
+          TAG="$RELEASE_TAG"
+          if [ -z "$TAG" ]; then
+            TAG="tdlib-v$(sed -n 's/.*version = "v\([0-9][0-9.]*\)".*/\1/p' scripts/tools/get_tdjson.go | head -n 1)"
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+
       - uses: actions/download-artifact@v4
         with:
           path: assets

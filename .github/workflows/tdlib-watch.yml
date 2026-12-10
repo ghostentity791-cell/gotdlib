@@ -1,0 +1,98 @@
+name: TDLib Watch
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      update: ${{ steps.v.outputs.update }}
+      build: ${{ steps.v.outputs.build }}
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NEW=$(curl -fsSL https://raw.githubusercontent.com/tdlib/td/master/CMakeLists.txt | sed -n 's/^project(TDLib VERSION \([0-9][0-9.]*\).*/\1/p' | head -n 1)
+          OLD=$(sed -n 's/.*version = "v\([0-9][0-9.]*\)".*/\1/p' scripts/tools/get_tdjson.go | head -n 1)
+          if [ -z "$NEW" ] || [ -z "$OLD" ]; then
+            echo "could not read the TDLib versions (new='$NEW', current='$OLD')"
+            exit 1
+          fi
+          LATEST=$(printf '%s\n%s\n' "$OLD" "$NEW" | sort -V | tail -n 1)
+          UPDATE=false
+          BUILD=false
+          if [ "$NEW" != "$OLD" ] && [ "$LATEST" = "$NEW" ]; then
+            UPDATE=true
+            if ! gh release view "tdlib-v$NEW" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              BUILD=true
+            fi
+          fi
+          echo "current=$OLD latest=$NEW update=$UPDATE build=$BUILD"
+          {
+            echo "update=$UPDATE"
+            echo "build=$BUILD"
+            echo "version=$NEW"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check
+    if: needs.check.outputs.update == 'true' && needs.check.outputs.build == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-tdlib.yml
+    with:
+      tdlib_ref: master
+      release_tag: tdlib-v${{ needs.check.outputs.version }}
+
+  pull-request:
+    needs: [check, build]
+    if: ${{ always() && needs.check.outputs.update == 'true' && needs.build.result != 'failure' && needs.build.result != 'cancelled' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NEW: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Prepare branch
+        run: |
+          OLD=$(sed -n 's/.*version = "v\([0-9][0-9.]*\)".*/\1/p' scripts/tools/get_tdjson.go | head -n 1)
+          OLD_RE=$(printf '%s' "$OLD" | sed 's/\./\\./g')
+          git ls-files | grep -E '^(consts\.go|scripts/.*|.*\.md|examples/.*\.go|internal/tdjson/tdjson_test\.go)$' \
+            | xargs grep -lE "$OLD_RE" \
+            | xargs -r sed -i "s/$OLD_RE/$NEW/g"
+          go build ./...
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "tdlib-$NEW"
+          git add -A
+          git commit -m "Update TDLib to $NEW"
+          git push --force origin "tdlib-$NEW"
+          echo "OLD=$OLD" >> "$GITHUB_ENV"
+
+      - name: Open pull request
+        run: |
+          if [ -z "$(gh pr list --head "tdlib-$NEW" --json number --jq '.[0].number')" ]; then
+            gh pr create \
+              --base "${{ github.event.repository.default_branch }}" \
+              --head "tdlib-$NEW" \
+              --title "Update TDLib to $NEW" \
+              --body "TDLib $NEW is available. The prebuilt libraries are published in the release tdlib-v$NEW. This pull request moves the downloader and the documentation from $OLD to $NEW. The Go bindings are unchanged. After merging, publish a new release tag so the bot picks it up."
+          fi
