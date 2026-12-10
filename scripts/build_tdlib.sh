@@ -4,7 +4,7 @@ set -eu
 OUT="${1:-$PWD/out}"
 TDLIB_REF="${TDLIB_REF:-master}"
 JOBS="${JOBS:-$(nproc)}"
-EXPECTED_VERSION="1.8.71"
+EXPECTED_VERSION="1.8.72"
 
 mkdir -p "$OUT"
 

@@ -2,7 +2,7 @@ package gotdlib
 
 const (
 	Version      = "v0.10.4"
-	TDLibVersion = "v1.8.71"
+	TDLibVersion = "v1.8.72"
 )
 
 const (

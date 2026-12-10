@@ -29,7 +29,7 @@ native TDLib methods and types.
 go get github.com/ghostentity791-cell/gotdlib
 ```
 
-You need **Go 1.26 or later** and a **TDLib 1.8.71** shared library matching the
+You need **Go 1.26 or later** and a **TDLib 1.8.72** shared library matching the
 bindings. Get a Telegram API ID and hash from [my.telegram.org](https://my.telegram.org),
 and a bot token from [@BotFather](https://t.me/BotFather) for a bot account.
 
@@ -41,7 +41,7 @@ go run github.com/ghostentity791-cell/gotdlib/scripts/tools
 ```
 
 The prebuilt libraries are published in this repository's **Releases** (tag
-`tdlib-v1.8.71`) by the *Build TDLib* GitHub Actions workflow, which compiles the
+`tdlib-v1.8.72`) by the *Build TDLib* GitHub Actions workflow, which compiles the
 official TDLib sources. Run it once from **Actions → Build TDLib → Run workflow**
 before using the downloader. To fetch the library from another repository, set
 `TDLIB_REPO` (`owner/name`) and `TDLIB_VERSION` (release tag). To build it on your own
