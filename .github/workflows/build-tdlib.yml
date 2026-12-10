@@ -1,0 +1,75 @@
+name: Build TDLib
+
+on:
+  workflow_dispatch:
+    inputs:
+      tdlib_ref:
+        description: "Branch, tag or commit of github.com/tdlib/td to build"
+        default: "master"
+      release_tag:
+        description: "Release tag to publish to (the downloader expects tdlib-<TDLib version>)"
+        default: "tdlib-v1.8.71"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.platform }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04,     arch: x86_64,  platform: muslinux, image: "alpine:3.23" }
+          - { runner: ubuntu-24.04,     arch: x86_64,  platform: linux,    image: "ubuntu:22.04" }
+          - { runner: ubuntu-24.04-arm, arch: aarch64, platform: muslinux, image: "alpine:3.23" }
+          - { runner: ubuntu-24.04-arm, arch: aarch64, platform: linux,    image: "ubuntu:22.04" }
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build libtdjson inside ${{ matrix.image }}
+        env:
+          TDLIB_REF: ${{ inputs.tdlib_ref }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          mkdir -p out
+          docker run --rm \
+            -v "$PWD":/work -w /work \
+            -e TDLIB_REF \
+            "$IMAGE" sh /work/scripts/build_tdlib.sh /work/out
+
+      - name: Package
+        run: |
+          ls -l out
+          tar -czf "TDLib-tdjson-${{ matrix.platform }}-${{ matrix.arch }}-shared.tar.gz" -C out .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tdjson-${{ matrix.platform }}-${{ matrix.arch }}
+          path: TDLib-tdjson-*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.release_tag }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Create release (if missing) and upload assets
+        run: |
+          ls -l assets
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --target "${{ github.sha }}" \
+              --title "TDLib ($TAG)" \
+              --notes "Prebuilt libtdjson built from the official TDLib sources by the Build TDLib workflow."
+          gh release upload "$TAG" assets/*.tar.gz --clobber

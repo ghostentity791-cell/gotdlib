@@ -1,0 +1,4 @@
+interface:
+  display_name: "GotdLib"
+  short_description: "Build Telegram bots and user clients with GotdLib"
+  default_prompt: "Use $gotdlib to build a Telegram bot with commands, filters, and message helpers."
