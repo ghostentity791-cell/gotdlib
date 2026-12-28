@@ -16,7 +16,7 @@ import (
 const (
 	defaultRepo = "ghostentity791-cell/gotdlib"
 
-	version = "v1.8.72"
+	version = "v1.8.73"
 )
 
 func envOr(key, def string) string {
